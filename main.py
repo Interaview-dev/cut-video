@@ -31,6 +31,7 @@ class SplitRequest(BaseModel):
     threshold: float = 27.0   # plus bas = plus sensible
     min_scene_len: int = 15   # en images
     reencode: bool = False    # False = découpe sans ré-encodage (rapide, léger, coupes sur images clés)
+    remove_audio: bool = False  # True = suppression de la piste audio des plans
     run_id: str = ""          # identifiant fourni par l'appelant, permet d'interrompre avec /cancel/{run_id}
 
 
@@ -125,10 +126,13 @@ def split(req: SplitRequest, x_api_key: str = Header(default="")):
             try:
                 if req.reencode:
                     # coupes précises, mais plus lourd (1 thread pour limiter la mémoire)
-                    codec = ["-c:v", "libx264", "-preset", "ultrafast", "-threads", "1",
-                             "-c:a", "aac"]
+                    codec = ["-c:v", "libx264", "-preset", "ultrafast", "-threads", "1"]
+                    if not req.remove_audio:
+                        codec += ["-c:a", "aac"]
                 else:
                     codec = ["-c", "copy", "-avoid_negative_ts", "make_zero"]
+                if req.remove_audio:
+                    codec += ["-an"]
                 proc = subprocess.Popen(
                     ["ffmpeg", "-y", "-nostdin", "-hide_banner", "-loglevel", "error",
                      "-ss", f"{s:.3f}", "-i", str(src), "-t", f"{e - s:.3f}",
